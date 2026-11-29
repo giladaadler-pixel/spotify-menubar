@@ -62,6 +62,11 @@ final class Spotify: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self.refresh() }
     }
 
+    func seek(to seconds: Int) {
+        position = seconds
+        command("set player position to \(seconds)")
+    }
+
     func open() {
         if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.spotify.client") {
             NSWorkspace.shared.openApplication(at: url, configuration: .init())
@@ -105,6 +110,7 @@ func spotifyLogo(size: CGFloat = 18) -> NSImage {
 struct PlayerView: View {
     @ObservedObject var spotify: Spotify
     private let side: CGFloat = 252
+    @State private var dragPosition: Int?   // seconds, while the bar is being dragged
 
     var body: some View {
         VStack(spacing: 14) {
@@ -124,7 +130,7 @@ struct PlayerView: View {
                         Text(spotify.artist).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1)
                     }
                     progress
-                    HStack(spacing: 40) {
+                    HStack(spacing: 30) {
                         control("backward.fill", 20) { spotify.command("previous track") }
                         control(spotify.playing ? "pause.fill" : "play.fill", 28) { spotify.command("playpause") }
                         control("forward.fill", 20) { spotify.command("next track") }
@@ -154,32 +160,72 @@ struct PlayerView: View {
     }
 
     private var progress: some View {
-        let frac = spotify.duration > 0 ? min(1, Double(spotify.position) / Double(spotify.duration)) : 0
+        let shown = dragPosition ?? spotify.position
+        let frac = spotify.duration > 0 ? min(1, Double(shown) / Double(spotify.duration)) : 0
         return VStack(spacing: 4) {
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule().fill(.primary.opacity(0.18))
                     Capsule().fill(.primary.opacity(0.65)).frame(width: geo.size.width * frac)
                 }
+                .frame(height: dragPosition == nil ? 5 : 8)
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .gesture(
+                    // Click or drag anywhere on the bar to jump to that point in the song.
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            dragPosition = seconds(at: value.location.x, width: geo.size.width)
+                        }
+                        .onEnded { value in
+                            spotify.seek(to: seconds(at: value.location.x, width: geo.size.width))
+                            dragPosition = nil
+                        }
+                )
             }
-            .frame(height: 5)
+            .frame(height: 14)
+            .animation(.easeOut(duration: 0.12), value: dragPosition == nil)
             HStack {
-                Text(time(spotify.position))
+                Text(time(shown))
                 Spacer()
-                Text("-" + time(max(0, spotify.duration - spotify.position)))
+                Text("-" + time(max(0, spotify.duration - shown)))
             }
             .font(.system(size: 10).monospacedDigit())
             .foregroundStyle(.secondary)
         }
     }
 
+    private func seconds(at x: CGFloat, width: CGFloat) -> Int {
+        guard width > 0 else { return 0 }
+        return Int((min(max(x / width, 0), 1) * Double(spotify.duration)).rounded())
+    }
+
     private func time(_ s: Int) -> String { String(format: "%d:%02d", s / 60, s % 60) }
 
     private func control(_ symbol: String, _ size: CGFloat, action: @escaping () -> Void) -> some View {
+        ControlButton(symbol: symbol, size: size, action: action)
+    }
+}
+
+// Back / play-pause / skip button that turns a little grey under the mouse.
+struct ControlButton: View {
+    let symbol: String
+    let size: CGFloat
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: size)).frame(width: 36, height: 36).contentShape(Rectangle())
+            Image(systemName: symbol)
+                .font(.system(size: size))
+                .foregroundStyle(hovering ? Color.secondary : Color.primary)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(Color.gray.opacity(hovering ? 0.22 : 0)))
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovering)
     }
 }
 
