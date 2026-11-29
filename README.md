@@ -9,13 +9,18 @@ A tiny macOS menu bar app for Spotify. Hover over the Spotify icon in the menu b
 
 Right-click the icon to quit. The app starts automatically when you log in.
 
-## Requirements
+## Download (easiest)
 
-- macOS 13 or later
-- The Spotify desktop app
-- Swift (Xcode or the Command Line Tools)
+You need macOS 13 or later and the Spotify desktop app.
 
-## Build and install
+1. Download **SpotifyMenuBar.zip** from the [latest release](https://github.com/giladaadler-pixel/spotify-menubar/releases/latest).
+2. Double-click the zip, then drag **Spotify Menu Bar** into your **Applications** folder.
+3. Open it. macOS will say it can't check the app for malware, because the app isn't signed with a paid Apple developer account. Click **Done**, then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.
+4. The first time you use the controls, click **Allow** so it can control Spotify.
+
+## Build it yourself
+
+Requires macOS 13 or later, the Spotify desktop app, and Swift (Xcode or the Command Line Tools).
 
 ```bash
 ./build.sh
