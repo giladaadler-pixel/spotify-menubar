@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import ServiceManagement
 
 // MARK: - Talking to Spotify (AppleScript)
 
@@ -240,6 +241,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var outsideSince: Date?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Start automatically when the Mac starts up (shows under System Settings → Login Items).
+        if SMAppService.mainApp.status != .enabled {
+            do { try SMAppService.mainApp.register() }
+            catch { NSLog("SpotifyMenuBar: couldn't add login item: \(error)") }
+        }
+        NSLog("SpotifyMenuBar: login item status = \(SMAppService.mainApp.status.rawValue)")
+
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         let button = statusItem.button!
         button.image = spotifyLogo()
